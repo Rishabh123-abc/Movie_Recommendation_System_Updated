@@ -46,3 +46,17 @@ def tmdb(path, **params):
 def details(movie_id):
     return tmdb(f"/movie/{movie_id}",
                 append_to_response="credits,keywords,recommendations,similar")
+
+
+def trailer(movie_id):
+    """YouTube link of the movie's trailer, or None if TMDB has none."""
+    try:
+        videos = tmdb(f"/movie/{movie_id}/videos",
+                      include_video_language="en,hi,ta,te,ml,kn,null")["results"]
+    except requests.RequestException:
+        return None
+    found = [v for v in videos if v["site"] == "YouTube" and v["type"] == "Trailer"]
+    if not found:
+        return None
+    best = max(found, key=lambda v: v.get("official", False))
+    return f"https://www.youtube.com/watch?v={best['key']}"

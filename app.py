@@ -7,7 +7,7 @@ import streamlit as st
 
 import tmdb_api
 from recommender import recommend
-from tmdb_api import details, tmdb
+from tmdb_api import details, tmdb, trailer
 
 st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wide")
 css = (Path(__file__).parent / "style.css").read_text(encoding="utf-8")
@@ -31,6 +31,14 @@ def pick(movie_id):
     st.session_state.query = ""
 
 
+def trailer_button(movie_id):
+    url = trailer(movie_id)
+    if url:
+        st.link_button("▶ Watch trailer", url)
+    else:
+        st.caption("No trailer found")
+
+
 def grid(movies, prefix):
     for start in range(0, len(movies), 5):
         for col, m in zip(st.columns(5), movies[start:start + 5]):
@@ -43,6 +51,7 @@ def grid(movies, prefix):
             with col:
                 st.markdown(f'{poster}<p class="name">{title}</p>'
                             f'<p class="meta">{year}, {rating}</p>', unsafe_allow_html=True)
+                trailer_button(m["id"])
                 st.button("Find similar", key=f"{prefix}{m['id']}",
                           on_click=pick, args=(m["id"],))
 
@@ -63,6 +72,7 @@ try:
         chosen = details(st.session_state.movie_id)
         st.subheader(f"Because you picked {chosen['title']}")
         st.write(chosen.get("overview") or "")
+        trailer_button(st.session_state.movie_id)
         with st.spinner("Finding similar movies"):
             found = recommend(st.session_state.movie_id)
         if found:
