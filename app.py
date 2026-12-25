@@ -13,9 +13,15 @@ st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wid
 css = (Path(__file__).parent / "style.css").read_text(encoding="utf-8")
 st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
-key = tmdb_api.api_key() or st.text_input("Paste your TMDB API key", type="password").strip()
+key = tmdb_api.api_key()
 if not key:
-    st.info("Add your key to .streamlit/secrets.toml or paste it above.")
+    try:
+        key = st.secrets["TMDB_API_KEY"].strip()
+    except Exception:
+        key = ""
+if not key:
+    st.error("TMDB key not found. Add it to .streamlit/secrets.toml on your computer, "
+             "or to Settings, then Secrets, on Streamlit Cloud.")
     st.stop()
 tmdb_api.KEY = key
 
