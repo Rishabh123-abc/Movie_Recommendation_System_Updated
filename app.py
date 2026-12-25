@@ -39,6 +39,34 @@ def trailer_button(movie_id):
         st.caption("No trailer found")
 
 
+@st.dialog("Movie details", width="large")
+def show_details(movie_id):
+    try:
+        m = details(movie_id)
+    except requests.RequestException:
+        st.error("Couldn't load the details. Please try again.")
+        return
+    left, right = st.columns([1, 2])
+    if m.get("poster_path"):
+        left.image(f"https://image.tmdb.org/t/p/w342{m['poster_path']}")
+    with right:
+        st.subheader(m["title"])
+        runtime = f"{m['runtime']} min" if m.get("runtime") else "Unknown"
+        rating = f"⭐ {m['vote_average']:.1f}" if m.get("vote_average") else "Not rated"
+        genres = ", ".join(g["name"] for g in m.get("genres", []))
+        director = ", ".join(c["name"] for c in m["credits"]["crew"]
+                             if c["job"] == "Director")
+        cast = ", ".join(c["name"] for c in m["credits"]["cast"][:5])
+        st.write(f"**Release date:** {m.get('release_date') or 'Unknown'}")
+        st.write(f"**Rating:** {rating}")
+        st.write(f"**Runtime:** {runtime}")
+        st.write(f"**Genres:** {genres or 'Unknown'}")
+        st.write(f"**Director:** {director or 'Unknown'}")
+        st.write(f"**Cast:** {cast or 'Unknown'}")
+    st.write(m.get("overview") or "No description available.")
+    trailer_button(movie_id)
+
+
 def grid(movies, prefix):
     for start in range(0, len(movies), 5):
         for col, m in zip(st.columns(5), movies[start:start + 5]):
@@ -49,7 +77,12 @@ def grid(movies, prefix):
                       f'src="https://image.tmdb.org/t/p/w342{m["poster_path"]}">'
                       if m.get("poster_path") else '<div class="poster">No poster</div>')
             with col:
-                st.markdown(f'{poster}<p class="name">{title}</p>'
+                # an invisible button on top of the poster makes it clickable
+                with st.container(key=f"card_{prefix}{m['id']}"):
+                    st.markdown(poster, unsafe_allow_html=True)
+                    if st.button("Details", key=f"info_{prefix}{m['id']}"):
+                        show_details(m["id"])
+                st.markdown(f'<p class="name">{title}</p>'
                             f'<p class="meta">{year}, {rating}</p>', unsafe_allow_html=True)
                 trailer_button(m["id"])
                 st.button("Find similar", key=f"{prefix}{m['id']}",
