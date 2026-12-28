@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap');
 .stApp{background:#1b1026;color:#f6eefc}
 .stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp label{font-family:'Bricolage Grotesque',sans-serif;color:#f6eefc}
-.stApp h1{font-size:clamp(2rem,6vw,3.5rem);font-weight:800;border-bottom:4px dotted #ffc83d}
+.stApp h1{font-size:clamp(2rem,6vw,3.5rem);font-weight:800}
 .stTextInput input{background:#fff;color:#1b1026;font-size:1.1rem}
 .stButton button{width:100%;background:#ffc83d;border:0;border-radius:6px}
 .stButton button p{color:#1b1026;font-weight:600}

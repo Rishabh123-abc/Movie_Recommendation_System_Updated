@@ -1,9 +1,11 @@
 """Streamlit page. Run with: streamlit run app.py"""
 import html
+from datetime import date, timedelta
 from pathlib import Path
 
 import requests
 import streamlit as st
+from streamlit_searchbox import st_searchbox
 
 import tmdb_api
 from recommender import recommend
@@ -28,7 +30,6 @@ tmdb_api.KEY = key
 
 def pick(movie_id):
     st.session_state.movie_id = movie_id
-    st.session_state.query = ""
 
 
 def trailer_button(movie_id):
@@ -89,19 +90,63 @@ def grid(movies, prefix):
                           on_click=pick, args=(m["id"],))
 
 
+LANGUAGES = {"All": None, "Hindi": "hi", "English": "en", "Tamil": "ta", "Telugu": "te"}
+
+
+def latest(language):
+    """Popular movies released in the last 60 days."""
+    params = {"sort_by": "popularity.desc",
+              "primary_release_date.gte": str(date.today() - timedelta(days=60)),
+              "primary_release_date.lte": str(date.today())}
+    if language:
+        params["with_original_language"] = language
+    return tmdb("/discover/movie", **params)["results"][:10]
+
+
+def suggest(text):
+    """Suggestions while typing: titles starting with the text first, then by popularity."""
+    text = text.strip()
+    if len(text) < 2:
+        return []
+    try:
+        movies = tmdb("/search/movie", query=text)["results"]
+    except requests.RequestException:
+        return []
+    movies.sort(key=lambda m: (not m["title"].lower().startswith(text.lower()),
+                               -m.get("popularity", 0)))
+    return [(f"{m['title']} ({(m.get('release_date') or '')[:4] or '?'})", m["id"])
+            for m in movies[:8]]
+
+
+def latest_options():
+    """Latest movie names, shown when the arrow is clicked before typing."""
+    try:
+        return [(f"{m['title']} ({(m.get('release_date') or '')[:4] or '?'})", m["id"])
+                for m in latest(None)]
+    except requests.RequestException:
+        return []
+
+
 st.title("Movie Recommendation System")
-query = st.text_input("Search for a movie", key="query",
-                      placeholder="Type a title and press Enter").strip()
+# The box gives back the chosen movie's id, or the typed text if nothing was chosen
+value = st_searchbox(suggest, placeholder="Search for a movie", key="search",
+                     debounce=300, default_options=latest_options(),
+                     default_use_searchterm=True)
+
+if st.button("Search movie"):
+    if isinstance(value, int):
+        pick(value)
+    elif value and value.strip():
+        matches = suggest(value)
+        if matches:
+            pick(matches[0][1])
+        else:
+            st.warning("No movie found. Type at least 2 letters and check the spelling.")
+    else:
+        st.warning("Type or choose a movie name first.")
 
 try:
-    if query:
-        results = tmdb("/search/movie", query=query)["results"][:10]
-        if results:
-            st.subheader("Search results")
-            grid(results, "s")
-        else:
-            st.info("No movie found. Check the spelling or try a shorter title.")
-    elif "movie_id" in st.session_state:
+    if "movie_id" in st.session_state:
         chosen = details(st.session_state.movie_id)
         st.subheader(f"Because you picked {chosen['title']}")
         st.write(chosen.get("overview") or "")
@@ -113,8 +158,13 @@ try:
         else:
             st.info("No similar movies yet. Search for another title.")
     else:
-        st.subheader("In cinemas now")
-        grid(tmdb("/movie/now_playing")["results"][:10], "n")
+        st.subheader("Latest movies")
+        choice = st.radio("Language", list(LANGUAGES), horizontal=True)
+        movies = latest(LANGUAGES[choice])
+        if movies:
+            grid(movies, "n")
+        else:
+            st.info("No new movies found in this language.")
 except requests.RequestException:
     st.error("Couldn't reach TMDB. Check your internet and API key, then reload.")
 
